@@ -237,8 +237,36 @@ export function createContactShadowTexture(): THREE.CanvasTexture {
 }
 
 /**
- * Generates a stylized anime/IMVU-inspired facial texture mapped onto the avatar head sphere.
- * UV center (u=0.5, v=0.5) faces +Z on Three.js SphereGeometry with rotation.y = -Math.PI/2.
+ * Soft 4-step Anime Toon ramp texture (bright skin, crisp cel-shadow, smooth midtone).
+ */
+let cachedToonGradient: THREE.DataTexture | null = null;
+export function getAnimeToonGradient(): THREE.DataTexture {
+  if (cachedToonGradient) return cachedToonGradient;
+  // 4 soft anime cel-shading bands (bright highlight, lit base, soft mid-shadow, cool shadow)
+  const data = new Uint8Array([
+    168, 168, 178, 255,
+    210, 210, 218, 255,
+    240, 240, 244, 255,
+    255, 255, 255, 255
+  ]);
+  const tex = new THREE.DataTexture(data, 4, 1, THREE.RGBAFormat);
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  cachedToonGradient = tex;
+  return tex;
+}
+
+function adjustHexBrightness(hex: string, factor: number): string {
+  const c = new THREE.Color(hex);
+  c.multiplyScalar(factor);
+  return `#${c.getHexString()}`;
+}
+
+/**
+ * Generates a high-resolution (1024x512) luminous Anime / IMVU-inspired face texture.
+ * Note: On an equirectangular 2:1 sphere UV, 1px horizontally spans half the world width
+ * of 1px vertically at the equator, so eye widths are aspect-compensated (~1.65x wider in px).
  */
 export function createAvatarFaceTexture(
   skinColor: string,
@@ -246,122 +274,244 @@ export function createAvatarFaceTexture(
   gender: 'cewek' | 'cowok',
   hairColor: string
 ): THREE.CanvasTexture {
-  const [canvas, ctx] = createCanvas(512, 256);
+  const [canvas, ctx] = createCanvas(1024, 512);
+  const isFemale = gender === 'cewek';
 
-  // Base skin
+  // Base luminous skin
   ctx.fillStyle = skinColor;
-  ctx.fillRect(0, 0, 512, 256);
+  ctx.fillRect(0, 0, 1024, 512);
 
-  // Subtle warm shading under chin & forehead
-  const chinGrad = ctx.createLinearGradient(0, 180, 0, 256);
-  chinGrad.addColorStop(0, 'rgba(0,0,0,0)');
-  chinGrad.addColorStop(1, 'rgba(90,40,20,0.12)');
-  ctx.fillStyle = chinGrad;
-  ctx.fillRect(0, 180, 512, 76);
+  // Soft anime chin & under-forehead blush gradient
+  const topShade = ctx.createLinearGradient(0, 110, 0, 225);
+  topShade.addColorStop(0, 'rgba(120, 70, 55, 0.14)');
+  topShade.addColorStop(1, 'rgba(120, 70, 55, 0)');
+  ctx.fillStyle = topShade;
+  ctx.fillRect(0, 110, 1024, 115);
 
-  // Face center at x = 256, y = 128
-  const cx = 256;
-  const eyeOffsetX = 27;
-  const eyeY = 128;
+  const cx = 512;
+  const eyeY = 264;
+  const eyeSpacing = isFemale ? 64 : 62;
 
-  // Soft cheek blush
-  const drawBlush = (x: number) => {
-    const blush = ctx.createRadialGradient(x, eyeY + 20, 2, x, eyeY + 20, 18);
-    blush.addColorStop(0, gender === 'cewek' ? 'rgba(244, 114, 152, 0.34)' : 'rgba(220, 120, 110, 0.16)');
-    blush.addColorStop(1, 'rgba(244, 114, 152, 0)');
+  // Soft rosy anime cheeks + tiny specular highlight dots
+  for (const dir of [-1, 1]) {
+    const bx = cx + dir * (eyeSpacing + 22);
+    const by = eyeY + 42;
+    const blush = ctx.createRadialGradient(bx, by, 4, bx, by, 44);
+    blush.addColorStop(
+      0,
+      isFemale ? 'rgba(255, 118, 152, 0.42)' : 'rgba(235, 128, 120, 0.20)'
+    );
+    blush.addColorStop(0.6, isFemale ? 'rgba(255, 130, 165, 0.16)' : 'rgba(235, 128, 120, 0.06)');
+    blush.addColorStop(1, 'rgba(255, 130, 165, 0)');
     ctx.fillStyle = blush;
     ctx.beginPath();
-    ctx.arc(x, eyeY + 20, 18, 0, Math.PI * 2);
+    ctx.ellipse(bx, by, 44, 22, 0, 0, Math.PI * 2);
     ctx.fill();
-  };
-  drawBlush(cx - 38);
-  drawBlush(cx + 38);
 
-  // Stylized Eyes
-  const eyeW = gender === 'cewek' ? 14 : 13;
-  const eyeH = gender === 'cewek' ? 14.5 : 11;
+    if (isFemale) {
+      // Subtle anime cheek highlight
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+      ctx.beginPath();
+      ctx.ellipse(bx + dir * 8, by - 4, 7, 3.2, -dir * 0.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Rich Multi-Layered Anime Eyes
+  const eyeRx = isFemale ? 38 : 34;
+  const eyeRy = isFemale ? 34 : 23;
+  const irisDark = adjustHexBrightness(eyeColor, 0.45);
+  const irisBright = adjustHexBrightness(eyeColor, 1.55);
 
   for (const dir of [-1, 1]) {
-    const ex = cx + dir * eyeOffsetX;
+    const ex = cx + dir * eyeSpacing;
 
-    // Sclera (white of eye)
-    ctx.fillStyle = '#ffffff';
+    ctx.save();
+
+    // Eye clipping path (almond / large anime eye shape)
     ctx.beginPath();
-    ctx.ellipse(ex, eyeY, eyeW, eyeH, 0, 0, Math.PI * 2);
+    ctx.moveTo(ex - dir * eyeRx, eyeY + 4);
+    ctx.bezierCurveTo(
+      ex - dir * eyeRx * 0.65,
+      eyeY - eyeRy * 1.15,
+      ex + dir * eyeRx * 0.55,
+      eyeY - eyeRy * 1.15,
+      ex + dir * eyeRx,
+      eyeY - 1
+    );
+    ctx.bezierCurveTo(
+      ex + dir * eyeRx * 0.65,
+      eyeY + eyeRy * 0.92,
+      ex - dir * eyeRx * 0.65,
+      eyeY + eyeRy * 0.92,
+      ex - dir * eyeRx,
+      eyeY + 4
+    );
+    ctx.closePath();
+
+    // Sclera with soft top shadow
+    const scleraGrad = ctx.createLinearGradient(ex, eyeY - eyeRy, ex, eyeY + eyeRy);
+    scleraGrad.addColorStop(0, '#dbe4f0');
+    scleraGrad.addColorStop(0.28, '#ffffff');
+    scleraGrad.addColorStop(1, '#f8fafc');
+    ctx.fillStyle = scleraGrad;
     ctx.fill();
 
-    // Iris
-    ctx.fillStyle = eyeColor;
+    ctx.save();
+    ctx.clip();
+
+    // Jewel-like Anime Iris
+    const irisRx = eyeRx * 0.68;
+    const irisRy = eyeRy * 0.9;
+    const irisCx = ex - dir * 2;
+    const irisCy = eyeY + 2;
+
+    const irisGrad = ctx.createLinearGradient(irisCx, irisCy - irisRy, irisCx, irisCy + irisRy);
+    irisGrad.addColorStop(0, '#111827');
+    irisGrad.addColorStop(0.26, irisDark);
+    irisGrad.addColorStop(0.62, eyeColor);
+    irisGrad.addColorStop(0.92, irisBright);
+    irisGrad.addColorStop(1, '#ffffff');
+
+    ctx.fillStyle = irisGrad;
     ctx.beginPath();
-    ctx.ellipse(ex, eyeY + 1, eyeW * 0.62, eyeH * 0.78, 0, 0, Math.PI * 2);
+    ctx.ellipse(irisCx, irisCy, irisRx, irisRy, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Dark pupil
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath();
-    ctx.arc(ex, eyeY + 1.5, eyeW * 0.32, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Dual specular highlights (gives IMVU/anime sparkle!)
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(ex - 3.5, eyeY - 3.5, 3.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(ex + 3.5, eyeY + 3.5, 1.6, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Upper lash line
-    ctx.strokeStyle = '#18181b';
-    ctx.lineWidth = gender === 'cewek' ? 4.2 : 3.4;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.arc(ex, eyeY + 2, eyeW + 1, Math.PI * 1.12, Math.PI * 1.88);
+    // Dark iris outer ring
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.72)';
+    ctx.lineWidth = 3;
     ctx.stroke();
 
-    // Subtle wing lash for cewek
-    if (gender === 'cewek') {
-      ctx.lineWidth = 2.6;
+    // Soft glowing lower crescent inside iris
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
+    ctx.beginPath();
+    ctx.ellipse(irisCx, irisCy + irisRy * 0.45, irisRx * 0.62, irisRy * 0.28, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Deep glossy pupil
+    ctx.fillStyle = '#090d1a';
+    ctx.beginPath();
+    ctx.ellipse(irisCx, irisCy - 1, irisRx * 0.42, irisRy * 0.42, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Dual Anime Sparkle Catchlights
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.ellipse(irisCx - 10, irisCy - 11, 8.5, 6.8, -0.25, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.ellipse(irisCx + 10, irisCy + 10, 4.2, 3.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore(); // end clip
+
+    // Thick Sculpted Upper Eyelash Line (signature anime look)
+    ctx.strokeStyle = '#18131a';
+    ctx.lineWidth = isFemale ? 9.5 : 7.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(ex - dir * (eyeRx - 2), eyeY + 2);
+    ctx.bezierCurveTo(
+      ex - dir * eyeRx * 0.62,
+      eyeY - eyeRy * 1.15,
+      ex + dir * eyeRx * 0.52,
+      eyeY - eyeRy * 1.15,
+      ex + dir * (eyeRx + (isFemale ? 7 : 2)),
+      eyeY - (isFemale ? 6 : 2)
+    );
+    ctx.stroke();
+
+    // Delicate wing eyelashes for cewek
+    if (isFemale) {
+      ctx.lineWidth = 4.2;
       ctx.beginPath();
-      ctx.moveTo(ex + dir * (eyeW - 1), eyeY - 4);
-      ctx.lineTo(ex + dir * (eyeW + 5), eyeY - 8);
+      ctx.moveTo(ex + dir * (eyeRx + 1), eyeY - 4);
+      ctx.lineTo(ex + dir * (eyeRx + 13), eyeY - 13);
+      ctx.stroke();
+
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(ex + dir * (eyeRx - 2), eyeY + 3);
+      ctx.lineTo(ex + dir * (eyeRx + 9), eyeY - 1);
       ctx.stroke();
     }
 
-    // Eyebrows
-    ctx.strokeStyle = hairColor;
-    ctx.lineWidth = gender === 'cewek' ? 3 : 4.2;
+    // Subtle lower lash line
+    ctx.strokeStyle = 'rgba(40, 28, 36, 0.45)';
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
-    ctx.moveTo(ex - 12, eyeY - 21);
-    ctx.quadraticCurveTo(ex, eyeY - 25, ex + 12, eyeY - 20);
+    ctx.moveTo(ex - dir * eyeRx * 0.55, eyeY + eyeRy * 0.78);
+    ctx.quadraticCurveTo(ex, eyeY + eyeRy * 0.96, ex + dir * eyeRx * 0.62, eyeY + eyeRy * 0.68);
     ctx.stroke();
-  }
 
-  // Delicate nose shadow
-  ctx.strokeStyle = 'rgba(110, 65, 45, 0.35)';
-  ctx.lineWidth = 2.2;
-  ctx.beginPath();
-  ctx.moveTo(cx - 2, eyeY + 17);
-  ctx.quadraticCurveTo(cx, eyeY + 20, cx + 2, eyeY + 17);
-  ctx.stroke();
-
-  // Friendly smile / lips
-  if (gender === 'cewek') {
-    ctx.fillStyle = '#e07a8a';
+    // Double eyelid crease above eye
+    ctx.strokeStyle = 'rgba(110, 62, 48, 0.42)';
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
-    ctx.ellipse(cx, eyeY + 34, 9.5, 4.2, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#9f3d52';
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.arc(cx, eyeY + 31, 9, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.moveTo(ex - dir * eyeRx * 0.7, eyeY - eyeRy * 0.95);
+    ctx.quadraticCurveTo(ex, eyeY - eyeRy * 1.48, ex + dir * eyeRx * 0.75, eyeY - eyeRy * 0.92);
     ctx.stroke();
-  } else {
-    ctx.strokeStyle = '#8b5545';
-    ctx.lineWidth = 2.5;
+
+    // Expressive Eyebrows
+    ctx.strokeStyle = hairColor === '#1a1b26' ? '#27232c' : adjustHexBrightness(hairColor, 0.8);
+    ctx.lineWidth = isFemale ? 4.8 : 7.2;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.arc(cx, eyeY + 30, 10, 0.2 * Math.PI, 0.8 * Math.PI);
+    ctx.moveTo(ex - dir * (eyeRx * 0.85), eyeY - eyeRy - 15);
+    ctx.quadraticCurveTo(
+      ex + dir * 4,
+      eyeY - eyeRy - (isFemale ? 25 : 21),
+      ex + dir * (eyeRx * 0.92),
+      eyeY - eyeRy - (isFemale ? 13 : 16)
+    );
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  // Delicate Anime Nose (subtle shadow + tiny highlight)
+  ctx.fillStyle = 'rgba(128, 72, 54, 0.38)';
+  ctx.beginPath();
+  ctx.ellipse(cx + 3, eyeY + 42, 4.5, 2.6, 0.25, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Cute Anime Mouth / Soft Glossy Lips
+  const mouthY = eyeY + 72;
+  if (isFemale) {
+    // Soft rosy lip tint
+    const lipGrad = ctx.createRadialGradient(cx, mouthY + 2, 2, cx, mouthY + 2, 26);
+    lipGrad.addColorStop(0, 'rgba(244, 114, 146, 0.78)');
+    lipGrad.addColorStop(0.65, 'rgba(232, 108, 138, 0.35)');
+    lipGrad.addColorStop(1, 'rgba(232, 108, 138, 0)');
+    ctx.fillStyle = lipGrad;
+    ctx.beginPath();
+    ctx.ellipse(cx, mouthY + 3, 26, 11, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crisp anime smile line
+    ctx.strokeStyle = '#9d4358';
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx - 20, mouthY - 2);
+    ctx.quadraticCurveTo(cx, mouthY + 10, cx + 20, mouthY - 2);
+    ctx.stroke();
+
+    // Glossy lower lip highlight
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+    ctx.beginPath();
+    ctx.ellipse(cx + 3, mouthY + 7, 7, 2.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    // Confident gentle anime smile
+    ctx.strokeStyle = '#8a5244';
+    ctx.lineWidth = 3.6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx - 22, mouthY);
+    ctx.quadraticCurveTo(cx, mouthY + 9, cx + 22, mouthY - 2);
     ctx.stroke();
   }
 

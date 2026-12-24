@@ -117,22 +117,22 @@ export class CameraController {
     const smooth = Math.min(1, dt * 10);
 
     if (this.isPreviewMode) {
-      // Showcase camera framing avatar nicely on login / wardrobe screen
+      // Showcase camera framing anime avatar cleanly on login / wardrobe screen
       const isPortrait = window.innerHeight > window.innerWidth;
       const angle = targetRotY + this.previewYaw;
-      const dist = isPortrait ? 3.2 : 2.85;
-      const sideOffset = isPortrait ? 0 : 0.65;
-      const verticalOffset = isPortrait ? 0.55 : 0.96;
+      const dist = isPortrait ? 2.55 : 2.35;
+      const sideOffset = isPortrait ? 0 : 0.56;
+      const verticalOffset = isPortrait ? 0.65 : 1.02;
 
       const camX = targetPos.x + Math.sin(angle) * dist + Math.cos(angle) * sideOffset;
       const camZ = targetPos.z + Math.cos(angle) * dist - Math.sin(angle) * sideOffset;
-      const camY = targetPos.y + (isPortrait ? 1.25 : 1.18);
+      const camY = targetPos.y + (isPortrait ? 1.32 : 1.24);
 
       this.camera.position.lerp(new THREE.Vector3(camX, camY, camZ), smooth);
       const lookTarget = new THREE.Vector3(
-        targetPos.x + Math.cos(angle) * (isPortrait ? 0 : 0.55),
+        targetPos.x + Math.cos(angle) * (isPortrait ? 0 : 0.52),
         targetPos.y + verticalOffset,
-        targetPos.z - Math.sin(angle) * (isPortrait ? 0 : 0.55)
+        targetPos.z - Math.sin(angle) * (isPortrait ? 0 : 0.52)
       );
       this.currentLookAt.lerp(lookTarget, smooth);
       this.camera.lookAt(this.currentLookAt);

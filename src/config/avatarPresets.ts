@@ -1,4 +1,43 @@
-import { AvatarConfig, BottomStyle, HairStyle, ShoeStyle, TopStyle } from '../types';
+import { AvatarConfig, BottomStyle, HairStyle, ShoeStyle, TopStyle, VrmPresetId } from '../types';
+
+export interface VrmPresetInfo {
+  id: VrmPresetId;
+  label: string;
+  gender: 'cewek' | 'cowok';
+  url: string | null;
+  badge: string;
+}
+
+export const VRM_PRESETS: VrmPresetInfo[] = [
+  {
+    id: 'anime-cewek-1',
+    label: '🌸 Anime Cewek 1',
+    gender: 'cewek',
+    url: './models/anime-cewek-1.vrm',
+    badge: 'VRoid 3D'
+  },
+  {
+    id: 'anime-cewek-2',
+    label: '✨ Anime Cewek 2',
+    gender: 'cewek',
+    url: './models/anime-cewek-2.vrm',
+    badge: 'VRoid 3D'
+  },
+  {
+    id: 'anime-cowok-1',
+    label: '⚡ Anime Cowok',
+    gender: 'cowok',
+    url: './models/anime-cowok-1.vrm',
+    badge: 'VRoid 3D'
+  },
+  {
+    id: 'procedural',
+    label: '🎨 Mode Ringan',
+    gender: 'cewek',
+    url: null,
+    badge: 'Hemat Kuota'
+  }
+];
 
 export const SKIN_TONES = [
   { label: 'Porselen', hex: '#fde4d8' },
@@ -73,17 +112,19 @@ export const OUTFIT_COLORS = [
 
 export const DEFAULT_AVATAR: AvatarConfig = {
   name: '',
+  vrmPreset: 'anime-cewek-1',
+  vrmTintCustom: false,
   gender: 'cewek',
-  skinColor: '#f5cfa8',
+  skinColor: '#fde4d8',
   hairStyle: 'panjang',
-  hairColor: '#1a1b26',
-  eyeColor: '#4a2e1b',
-  topStyle: 'jaket',
-  topColor: '#6366f1',
+  hairColor: '#432818',
+  eyeColor: '#0284c7',
+  topStyle: 'kemeja',
+  topColor: '#f8fafc',
   bottomStyle: 'rok',
-  bottomColor: '#1e293b',
-  shoeStyle: 'sneakers',
-  shoeColor: '#f8fafc'
+  bottomColor: '#334155',
+  shoeStyle: 'loafers',
+  shoeColor: '#1e293b'
 };
 
 const RANDOM_NAMES = [
@@ -91,37 +132,59 @@ const RANDOM_NAMES = [
   'Mika', 'Arga', 'Tiara', 'Reza', 'Laras', 'Farel', 'Celine', 'Vino'
 ];
 
+const STARTER_LOOKS: Omit<AvatarConfig, 'name'>[] = [
+  {
+    vrmPreset: 'anime-cewek-1',
+    vrmTintCustom: false,
+    gender: 'cewek',
+    skinColor: '#fde4d8',
+    hairStyle: 'panjang',
+    hairColor: '#432818',
+    eyeColor: '#0284c7',
+    topStyle: 'kemeja',
+    topColor: '#f8fafc',
+    bottomStyle: 'rok',
+    bottomColor: '#334155',
+    shoeStyle: 'loafers',
+    shoeColor: '#1e293b'
+  },
+  {
+    vrmPreset: 'anime-cewek-2',
+    vrmTintCustom: false,
+    gender: 'cewek',
+    skinColor: '#f5cfa8',
+    hairStyle: 'kuncir',
+    hairColor: '#f472b6',
+    eyeColor: '#7c3aed',
+    topStyle: 'jaket',
+    topColor: '#6366f1',
+    bottomStyle: 'rok',
+    bottomColor: '#1e293b',
+    shoeStyle: 'sneakers',
+    shoeColor: '#f8fafc'
+  },
+  {
+    vrmPreset: 'anime-cowok-1',
+    vrmTintCustom: false,
+    gender: 'cowok',
+    skinColor: '#f5cfa8',
+    hairStyle: 'kpop',
+    hairColor: '#1a1b26',
+    eyeColor: '#0284c7',
+    topStyle: 'jaket',
+    topColor: '#38bdf8',
+    bottomStyle: 'celana-panjang',
+    bottomColor: '#1e293b',
+    shoeStyle: 'sneakers',
+    shoeColor: '#f8fafc'
+  }
+];
+
 export function createRandomAvatar(): AvatarConfig {
-  const gender = Math.random() > 0.5 ? 'cewek' : 'cowok';
   const pick = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
-
-  const hairPool: HairStyle[] =
-    gender === 'cewek'
-      ? ['panjang', 'kuncir', 'bob', 'cepol', 'kpop']
-      : ['kpop', 'pendek', 'bob'];
-
-  const topPool: TopStyle[] =
-    gender === 'cewek'
-      ? ['jaket', 'dress', 'hoodie', 'kaos', 'kemeja']
-      : ['jaket', 'hoodie', 'kaos', 'kemeja'];
-
-  const bottomPool: BottomStyle[] =
-    gender === 'cewek'
-      ? ['rok', 'celana-panjang', 'celana-pendek']
-      : ['celana-panjang', 'celana-pendek'];
-
+  const look = pick(STARTER_LOOKS);
   return {
     name: pick(RANDOM_NAMES) + Math.floor(10 + Math.random() * 89),
-    gender,
-    skinColor: pick(SKIN_TONES).hex,
-    hairStyle: pick(hairPool),
-    hairColor: pick(HAIR_COLORS).hex,
-    eyeColor: pick(EYE_COLORS).hex,
-    topStyle: pick(topPool),
-    topColor: pick(OUTFIT_COLORS).hex,
-    bottomStyle: pick(bottomPool),
-    bottomColor: pick(OUTFIT_COLORS).hex,
-    shoeStyle: pick(SHOE_STYLES).id,
-    shoeColor: pick(OUTFIT_COLORS).hex
+    ...look
   };
 }

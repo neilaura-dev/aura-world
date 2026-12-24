@@ -10,7 +10,7 @@ import { HudUI } from './ui/HudUI';
 import { ChatUI } from './ui/ChatUI';
 import { PortalModalUI, PortalPlayerItem } from './ui/PortalModalUI';
 
-const STORAGE_KEY = 'aura_world_avatar_v1';
+const STORAGE_KEY = 'aura_world_avatar_v2';
 
 function loadSavedAvatar(): AvatarConfig {
   try {
@@ -188,7 +188,8 @@ function bootstrap(): void {
         network.publishState(state, false);
       }
     },
-    onFpsUpdate: (fps) => hud.setQuality(engine.getQuality(), fps)
+    onFpsUpdate: (fps) => hud.setQuality(engine.getQuality(), fps),
+    onAvatarLoadingChange: (loading, label, pct) => wardrobe.setLoadingStatus(loading, label, pct)
   });
 
   // Initialize Real-Time Multiplayer Network

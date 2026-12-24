@@ -11,7 +11,7 @@ import {
 import { SkySystem, SkyStateInfo } from './SkySystem';
 import { WorldBuilder } from './WorldBuilder';
 import { StylizedAvatar } from './AvatarBuilder';
-import { AvatarLoader, LoadedExternalAvatar } from './AvatarLoader';
+import { LoadedExternalAvatar, sharedAvatarLoader } from './AvatarLoader';
 import { PlayerOverheadUI } from './NameplateSystem';
 import { CameraController } from './CameraController';
 import { LocalSyncState } from '../network/NetworkManager';
@@ -31,6 +31,7 @@ export interface EngineCallbacks {
   onSkyInfoChange: (info: SkyStateInfo, override: TimeOverride) => void;
   onLocalStateTick: (state: LocalSyncState) => void;
   onFpsUpdate: (fps: number) => void;
+  onAvatarLoadingChange?: (loading: boolean, label: string, pct: number) => void;
 }
 
 export class GameEngine {
@@ -41,7 +42,6 @@ export class GameEngine {
   private sky: SkySystem;
   private world: WorldBuilder;
   private cameraCtrl: CameraController;
-  private avatarLoader = new AvatarLoader();
   private callbacks: EngineCallbacks;
 
   private localAvatar: StylizedAvatar;
@@ -112,7 +112,9 @@ export class GameEngine {
     this.cameraCtrl = new CameraController(this.camera, canvas);
 
     // Local Player Avatar + Overhead UI
-    this.localAvatar = new StylizedAvatar(initialAvatar);
+    this.localAvatar = new StylizedAvatar(initialAvatar, (loading, label, pct) => {
+      this.callbacks.onAvatarLoadingChange?.(loading, label, pct);
+    });
     this.localAvatar.root.position.copy(this.localPos);
     this.localAvatar.root.rotation.y = this.localRotY;
     this.scene.add(this.localAvatar.root);
@@ -222,13 +224,13 @@ export class GameEngine {
   }
 
   public async loadCustomAvatarFile(file: File): Promise<LoadedExternalAvatar> {
-    const loaded = await this.avatarLoader.loadFromFile(file);
-    this.localAvatar.setExternalAvatar(loaded);
+    const loaded = await sharedAvatarLoader.loadFromFile(file);
+    this.localAvatar.setExternalAvatar(loaded, true);
     return loaded;
   }
 
   public resetToBuiltInAvatar(): void {
-    this.localAvatar.setExternalAvatar(null);
+    this.localAvatar.setExternalAvatar(null, false);
   }
 
   public setJoystickInput(x: number, y: number): void {

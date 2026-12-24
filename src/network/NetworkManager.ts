@@ -155,7 +155,7 @@ export class NetworkManager {
     const ry = Math.round(state.y * 100) / 100;
     const rz = Math.round(state.z * 100) / 100;
     const rRot = Math.round(state.rotY * 100) / 100;
-    const sig = `${rx},${ry},${rz},${rRot},${state.anim},${state.seatId ?? ''},${state.avatar.name},${state.avatar.topStyle},${state.avatar.topColor},${state.avatar.hairStyle},${state.avatar.hairColor}`;
+    const sig = `${rx},${ry},${rz},${rRot},${state.anim},${state.seatId ?? ''},${state.avatar.name},${state.avatar.vrmPreset},${state.avatar.vrmTintCustom ? 1 : 0},${state.avatar.topStyle},${state.avatar.topColor},${state.avatar.hairStyle},${state.avatar.hairColor}`;
 
     if (!force) {
       if (sig === this.lastSentSig) return;

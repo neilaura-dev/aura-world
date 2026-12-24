@@ -8,7 +8,8 @@ import {
   OUTFIT_COLORS,
   SHOE_STYLES,
   SKIN_TONES,
-  TOP_STYLES
+  TOP_STYLES,
+  VRM_PRESETS
 } from '../config/avatarPresets';
 import { findOrCreateCity, PRESET_CITIES } from '../config/cities';
 
@@ -32,6 +33,7 @@ export class LoginWardrobeUI {
   private isInGame = false;
   private customModelLabel: string | null = null;
   private modelStatusText = '';
+  private loadingText = '';
   private cb: LoginWardrobeCallbacks;
 
   constructor(initialConfig: AvatarConfig, initialCity: RoomCity, cb: LoginWardrobeCallbacks) {
@@ -50,6 +52,15 @@ export class LoginWardrobeUI {
       ? `Terdeteksi: ${city.name}, ${city.country}`
       : 'Lokasi otomatis tidak terdeteksi — pilih kota manual';
     this.render();
+  }
+
+  public setLoadingStatus(loading: boolean, label: string, pct: number): void {
+    this.loadingText = loading ? `✨ ${label} (${pct}%)` : '';
+    const pill = this.el.querySelector('#vrm-loading-pill');
+    if (pill) {
+      pill.textContent = this.loadingText;
+      pill.classList.toggle('hidden', !loading);
+    }
   }
 
   public open(inGame: boolean, currentConfig: AvatarConfig, currentCity: RoomCity): void {
@@ -72,6 +83,7 @@ export class LoginWardrobeUI {
 
     this.el.innerHTML = `
       <div class="wardrobe-top-hint glass">👆 Geser layar untuk putar Avatar 360°</div>
+      <div id="vrm-loading-pill" class="toast-banner ${this.loadingText ? '' : 'hidden'}">${escapeHtml(this.loadingText)}</div>
       <div class="wardrobe-card">
         <div class="wardrobe-header">
           <div class="brand-title">
@@ -117,7 +129,7 @@ export class LoginWardrobeUI {
           }
 
           <div class="tabs-row">
-            <button type="button" class="tab-btn ${this.activeTab === 'tubuh' ? 'active' : ''}" data-tab="tubuh">👤 Tubuh</button>
+            <button type="button" class="tab-btn ${this.activeTab === 'tubuh' ? 'active' : ''}" data-tab="tubuh">✨ Karakter</button>
             <button type="button" class="tab-btn ${this.activeTab === 'rambut' ? 'active' : ''}" data-tab="rambut">💇 Rambut</button>
             <button type="button" class="tab-btn ${this.activeTab === 'outfit' ? 'active' : ''}" data-tab="outfit">👕 Outfit</button>
             <button type="button" class="tab-btn ${this.activeTab === 'model3d' ? 'active' : ''}" data-tab="model3d">📦 .VRM</button>
@@ -142,25 +154,53 @@ export class LoginWardrobeUI {
   }
 
   private renderTabBody(): string {
+    const isVrmMode = (this.config.vrmPreset || 'anime-cewek-1') !== 'procedural';
+
     if (this.activeTab === 'tubuh') {
       return `
         <div style="display:flex;flex-direction:column;gap:11px;">
           <div>
-            <div class="section-label">Gender Avatar</div>
+            <div class="section-label">Model Karakter Anime 3D (VRoid)</div>
             <div class="chip-grid">
-              <button type="button" class="choice-chip ${this.config.gender === 'cewek' ? 'active' : ''}" data-set="gender" data-val="cewek">👩 Cewek</button>
-              <button type="button" class="choice-chip ${this.config.gender === 'cowok' ? 'active' : ''}" data-set="gender" data-val="cowok">👨 Cowok</button>
-            </div>
-          </div>
-          <div>
-            <div class="section-label">Warna Kulit</div>
-            <div class="swatch-row">
-              ${SKIN_TONES.map(
-                (s) =>
-                  `<button type="button" class="swatch-btn ${this.config.skinColor === s.hex ? 'active' : ''}" style="background:${s.hex}" title="${s.label}" data-set="skinColor" data-val="${s.hex}"></button>`
+              ${VRM_PRESETS.map(
+                (p) =>
+                  `<button type="button" class="choice-chip ${(this.config.vrmPreset || 'anime-cewek-1') === p.id ? 'active' : ''}" data-preset="${p.id}">${p.label}</button>`
               ).join('')}
             </div>
           </div>
+
+          ${
+            isVrmMode
+              ? `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:#cbd5e1;background:rgba(255,255,255,0.05);padding:8px 10px;border-radius:10px;">
+              <span>✨ Model Anime VRoid aktif! Kamu tetap bisa ganti tint warna di tab Rambut & Outfit.</span>
+              ${
+                this.config.vrmTintCustom
+                  ? `<button type="button" class="btn-pill-sm" id="btn-reset-vrm-tint">↩ Asli</button>`
+                  : ''
+              }
+            </div>
+          `
+              : `
+            <div>
+              <div class="section-label">Gender Avatar (Mode Ringan)</div>
+              <div class="chip-grid">
+                <button type="button" class="choice-chip ${this.config.gender === 'cewek' ? 'active' : ''}" data-set="gender" data-val="cewek">👩 Cewek</button>
+                <button type="button" class="choice-chip ${this.config.gender === 'cowok' ? 'active' : ''}" data-set="gender" data-val="cowok">👨 Cowok</button>
+              </div>
+            </div>
+            <div>
+              <div class="section-label">Warna Kulit</div>
+              <div class="swatch-row">
+                ${SKIN_TONES.map(
+                  (s) =>
+                    `<button type="button" class="swatch-btn ${this.config.skinColor === s.hex ? 'active' : ''}" style="background:${s.hex}" title="${s.label}" data-set="skinColor" data-val="${s.hex}"></button>`
+                ).join('')}
+              </div>
+            </div>
+          `
+          }
+
           <div>
             <div class="section-label">Warna Mata</div>
             <div class="swatch-row">
@@ -316,11 +356,41 @@ export class LoginWardrobeUI {
       });
     });
 
+    this.el.querySelectorAll<HTMLButtonElement>('[data-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const presetId = btn.dataset.preset as AvatarConfig['vrmPreset'];
+        const info = VRM_PRESETS.find((p) => p.id === presetId);
+        this.config.vrmPreset = presetId;
+        this.config.vrmTintCustom = false;
+        if (info && presetId !== 'procedural') {
+          this.config.gender = info.gender;
+        }
+        this.customModelLabel = null;
+        this.cb.onAvatarChange({ ...this.config });
+        this.render();
+      });
+    });
+
+    this.el.querySelector('#btn-reset-vrm-tint')?.addEventListener('click', () => {
+      this.config.vrmTintCustom = false;
+      this.cb.onAvatarChange({ ...this.config });
+      this.render();
+    });
+
     this.el.querySelectorAll<HTMLButtonElement>('[data-set]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const key = btn.dataset.set as keyof AvatarConfig;
         const val = btn.dataset.val!;
-        (this.config as unknown as Record<string, string>)[key] = val;
+        (this.config as unknown as Record<string, string | boolean>)[key] = val;
+        if (
+          key === 'hairColor' ||
+          key === 'topColor' ||
+          key === 'bottomColor' ||
+          key === 'shoeColor' ||
+          key === 'eyeColor'
+        ) {
+          this.config.vrmTintCustom = true;
+        }
         this.cb.onAvatarChange({ ...this.config });
         this.render();
       });

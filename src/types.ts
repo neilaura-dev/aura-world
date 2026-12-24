@@ -1,5 +1,11 @@
 export type Gender = 'cewek' | 'cowok';
 
+export type VrmPresetId =
+  | 'anime-cewek-1'
+  | 'anime-cewek-2'
+  | 'anime-cowok-1'
+  | 'procedural';
+
 export type HairStyle =
   | 'pendek'
   | 'kpop'
@@ -27,6 +33,8 @@ export type AnimState =
 
 export interface AvatarConfig {
   name: string;
+  vrmPreset: VrmPresetId;
+  vrmTintCustom?: boolean;
   gender: Gender;
   skinColor: string;
   hairStyle: HairStyle;
