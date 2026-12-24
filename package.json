@@ -1,0 +1,21 @@
+{
+  "name": "aura-world",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Aura World — Dunia Sosial 3D Online Ringan untuk HP & PC",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@pixiv/three-vrm": "^3.4.0",
+    "three": "^0.175.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.175.0",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.5"
+  }
+}
